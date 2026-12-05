@@ -15,26 +15,26 @@ See Docker image [gentoo-sources-bundle](https://hub.docker.com/r/theanurin/gent
 mkdir ~/w-osfordev
 git clone git@github.com:osfordev/gentoo-overlay.git ~/w-osfordev/gentoo-overlay
 (cd ~/w-osfordev/gentoo-overlay && git pull)
-mkdir -p releases/amd64/next
+mkdir -p releases/linux-amd64/next
 docker run --rm --interactive --tty \
   --platform linux/amd64 \
   --env KCONFIG_OVERWRITECONFIG=y \
   --env KCONFIG_CONFIG=/gentoo-overlay/profiles/qemuguest/builder/amd64/config-6.18.18-gentoo-qemuguestbuilder \
-  --env KBUILD_OUTPUT="/cache/amd64" \
+  --env KBUILD_OUTPUT="/cache/linux-amd64" \
   --volume cache:/cache \
-  --mount type=bind,source="$(pwd)/releases/amd64/next",target=/data \
+  --mount type=bind,source="$(pwd)/releases/linux-amd64/next",target=/data \
   --mount type=bind,source="${HOME}/w-osfordev/gentoo-overlay",target=/gentoo-overlay \
   theanurin/gentoo-sources-bundle:6.18.18
 
 # Inside Container
 make -j$(nproc)
-cp "${KCONFIG_CONFIG}"                    /data/amd64.config
-cp /cache/amd64/arch/x86_64/boot/bzImage  /data/amd64.bzImage
-cp /cache/amd64/System.map                /data/amd64.System.map
+cp "${KCONFIG_CONFIG}"                          /data/linux-amd64.config
+cp /cache/linux-amd64/arch/x86_64/boot/bzImage  /data/linux-amd64.bzImage
+cp /cache/linux-amd64/System.map                /data/linux-amd64.System.map
 exit
 ```
 
-See for kernel at `releases/amd64/next/amd64.bzImage`
+See for kernel at `releases/linux-amd64/next/linux-amd64.bzImage`
 
 ### Prepare Disk Image
 
@@ -44,22 +44,22 @@ NOTE: On Mac we may use Docker to prepare disk image
 #
 # On Mac
 #
-mkdir -p releases/amd64/next
+mkdir -p releases/linux-amd64/next
 docker run --rm --interactive --tty \
   --platform linux/amd64 \
   --privileged \
-  --mount type=bind,source="$(pwd)/releases/amd64/next",target=/data \
+  --mount type=bind,source="$(pwd)/releases/linux-amd64/next",target=/data \
   gentoo/stage3
 
 #
 # Inside Container
 #
 # init image file for 4Gb
-dd if=/dev/zero of=/data/amd64.raw bs=1M count=$((4 * 1024))
+dd if=/dev/zero of=/data/linux-amd64.raw bs=1M count=$((4 * 1024))
 # make file system (262144 inodes will be increased to 2359296 after resize disk to 36GB)
-mkfs.ext4 -L system -N 262144 /data/amd64.raw
+mkfs.ext4 -L system -N 262144 /data/linux-amd64.raw
 # mount
-(mkdir /mnt/gentoo && mount /data/amd64.raw /mnt/gentoo)
+(mkdir /mnt/gentoo && mount linux-amd64.raw /mnt/gentoo)
 # unpack stage3 (on fly)
 wget --quiet --content-disposition --output-document=- https://distfiles.gentoo.org/releases/amd64/autobuilds/latest-stage3-amd64-openrc.txt \
   | tee latest-stage3-amd64-openrc.txt
@@ -90,8 +90,8 @@ sed --in-place 's/#PermitRootLogin .*/PermitRootLogin yes/g' /mnt/gentoo/etc/ssh
 # provide hostname to DHCP server (unmask hostname)
 sed --in-place 's~#hostname~hostname~g' /mnt/gentoo/etc/dhcpcd.conf
 # copy kernel (these files are not really used, just for convenience/integrity)
-cp /data/amd64.config  /mnt/gentoo/boot/config
-cp /data/amd64.bzImage  /mnt/gentoo/boot/bzImage
+cp /data/linux-amd64.config   /mnt/gentoo/boot/config
+cp /data/linux-amd64.bzImage  /mnt/gentoo/boot/bzImage
 # setup welcome message
 mv /mnt/gentoo/etc/issue /mnt/gentoo/etc/issue.bak
 cat <<EOF > /mnt/gentoo/etc/issue
@@ -116,9 +116,9 @@ exit
 # On Mac
 #
 # Convert image to qcow2 format
-qemu-img convert --target-format=qcow2 releases/amd64/next/amd64.raw releases/amd64/next/amd64.qcow2
-rm releases/amd64/next/amd64.raw
-qemu-img resize releases/amd64/next/amd64.qcow2 36G
+qemu-img convert --target-format=qcow2 releases/linux-amd64/next/linux-amd64.raw releases/linux-amd64/next/linux-amd64.qcow2
+rm releases/linux-amd64/next/linux-amd64.raw
+qemu-img resize releases/linux-amd64/next/linux-amd64.qcow2 36G
 ```
 
 ## Install/Configure Software
@@ -127,8 +127,8 @@ qemu-img resize releases/amd64/next/amd64.qcow2 36G
 #
 # On Mac
 #
-cp misc/qemu-launch-amd64.sh  releases/amd64/next/amd64.sh
-./releases/amd64/next/amd64.sh --no-snapshot
+cp misc/qemu-launch-linux-amd64.sh releases/linux-amd64/next/linux-amd64.sh
+./releases/linux-amd64/next/linux-amd64.sh --cpus=4 --mem=8G --headless --no-snapshot
 
 #
 # Inside Virtual Machine (login as root/root)
@@ -169,9 +169,6 @@ priority = 50
 auto-sync = yes
 sync-type = zipfile
 sync-uri = https://osfordev.github.io/gentoo-overlay/latest.zip
-#sync-type = git
-#sync-uri = https://github.com/osfordev/gentoo-overlay.git
-#sync-git-clone-extra-opts = --single-branch --branch dev
 EOF
 emerge --sync
 # select base profile
@@ -206,7 +203,7 @@ cat <<'EOF' > /etc/drone-runner-exec/default
 #DRONE_DEBUG="true"
 #DRONE_TRACE="true"
 
-DRONE_RPC_SECRET="SET_SECRET"
+#DRONE_RPC_SECRET="SET_SECRET"
 DRONE_RPC_HOST="drone.infra.example.org"
 DRONE_RPC_PROTO="https"
 DRONE_RUNNER_CAPACITY="0" # Turn-on single stage mode
@@ -243,14 +240,14 @@ truncate --size 4G /swapfile && mkswap -L swap /swapfile && chmod 600 /swapfile
 #
 # On Mac
 #
-mv releases/amd64/next/amd64.qcow2 releases/amd64/next/amd64.qcow2-bak
-qemu-img convert --target-format=qcow2 releases/amd64/next/amd64.qcow2-bak releases/amd64/next/amd64.qcow2
-ls -lh releases/amd64/next/
-rm releases/amd64/next/amd64.qcow2-bak
-chmod 640 releases/amd64/next/amd64.qcow2
-cp manual/MANUAL-VM-INSTALLATION-arm.md releases/amd64/next/amd64.BUILD_LOG.md
+mv releases/linux-amd64/next/linux-amd64.qcow2 releases/linux-amd64/next/linux-amd64.qcow2-bak
+qemu-img convert --target-format=qcow2 releases/linux-amd64/next/linux-amd64.qcow2-bak releases/linux-amd64/next/linux-amd64.qcow2
+ls -lh releases/linux-amd64/next/
+rm releases/linux-amd64/next/linux-amd64.qcow2-bak
+chmod 640 releases/linux-amd64/next/linux-amd64.qcow2
+cp manual/MANUAL-VM-INSTALLATION-arm.md releases/linux-amd64/next/amd64.BUILD_LOG.md
 NOW=$(date '+%Y%m%d')
-mv releases/amd64/next/ releases/amd64/$(date '+%Y%m%d')/
+mv releases/linux-amd64/next/ releases/linux-amd64/$(date '+%Y%m%d')/
 ```
 
 ## References

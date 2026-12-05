@@ -13,26 +13,26 @@ See Docker image [gentoo-sources-bundle](https://hub.docker.com/r/theanurin/gent
 mkdir ~/w-osfordev
 git clone git@github.com:osfordev/gentoo-overlay.git ~/w-osfordev/gentoo-overlay
 (cd ~/w-osfordev/gentoo-overlay && git pull && git log -1)
-mkdir -p releases/arm7a_hardfp/next
+mkdir -p releases/linux-arm7a_hardfp/next
 docker run --rm --interactive --tty \
   --platform linux/arm/v7 \
   --env KCONFIG_OVERWRITECONFIG=y \
   --env KCONFIG_CONFIG=/gentoo-overlay/profiles/qemuguest/builder/arm32v7/config-6.18.18-gentoo-qemuguestbuilder \
-  --env KBUILD_OUTPUT="/cache/arm32v7" \
+  --env KBUILD_OUTPUT="/cache/linux-arm32v7" \
   --volume cache:/cache \
-  --mount type=bind,source="$(pwd)/releases/arm7a_hardfp/next",target=/data \
+  --mount type=bind,source="$(pwd)/releases/linux-arm7a_hardfp/next",target=/data \
   --mount type=bind,source="${HOME}/w-osfordev/gentoo-overlay",target=/gentoo-overlay \
   theanurin/gentoo-sources-bundle:6.18.18
 
 # Inside Container
 make -j$(nproc)
-cp "${KCONFIG_CONFIG}"                  /data/arm7a_hardfp.config
-cp /cache/arm32v7/arch/arm/boot/zImage  /data/arm7a_hardfp.zImage
-cp /cache/arm32v7/System.map            /data/arm7a_hardfp.System.map
+cp "${KCONFIG_CONFIG}"                        /data/linux-arm7a_hardfp.config
+cp /cache/linux-arm32v7/arch/arm/boot/zImage  /data/linux-arm7a_hardfp.zImage
+cp /cache/linux-arm32v7/System.map            /data/linux-arm7a_hardfp.System.map
 exit
 ```
 
-See for kernel at `releases/arm7a_hardfp/next/arm7a_hardfp.zImage`
+See for kernel at `releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.zImage`
 
 ### Prepare Disk Image
 
@@ -42,22 +42,22 @@ NOTE: On Mac we may use Docker to prepare disk image
 #
 # On Mac
 #
-mkdir -p releases/arm7a_hardfp/next
+mkdir -p releases/linux-arm7a_hardfp/next
 docker run --rm --interactive --tty \
   --platform linux/arm/v7 \
   --privileged \
-  --mount type=bind,source="$(pwd)/releases/arm7a_hardfp/next",target=/data \
+  --mount type=bind,source="$(pwd)/releases/linux-arm7a_hardfp/next",target=/data \
   gentoo/stage3
 
 #
 # Inside Container
 #
 # init image file for 4Gb
-dd if=/dev/zero of=/data/arm7a_hardfp.raw bs=1M count=$((4 * 1024))
+dd if=/dev/zero of=/data/linux-arm7a_hardfp.raw bs=1M count=$((4 * 1024))
 # make file system (262144 inodes will be increased to 2359296 after resize disk to 36GB)
-mkfs.ext4 -L system -N 262144 /data/amd64.raw
+mkfs.ext4 -L system -N 262144 /data/linux-arm7a_hardfp.raw
 # mount
-(mkdir /mnt/gentoo && mount /data/arm7a_hardfp.raw /mnt/gentoo)
+(mkdir /mnt/gentoo && mount /data/linux-arm7a_hardfp.raw /mnt/gentoo)
 # unpack stage3 (on fly)
 wget --quiet --content-disposition --output-document=- https://distfiles.gentoo.org/releases/arm/autobuilds/latest-stage3-armv7a_hardfp-openrc.txt \
   | tee latest-stage3-armv7a_hardfp-openrc.txt
@@ -88,8 +88,8 @@ sed --in-place 's/#PermitRootLogin .*/PermitRootLogin yes/g' /mnt/gentoo/etc/ssh
 # provide hostname to DHCP server (unmask hostname)
 sed --in-place 's~#hostname~hostname~g' /mnt/gentoo/etc/dhcpcd.conf
 # copy kernel (these files are not really used, just for convenience/integrity)
-cp /data/arm7a_hardfp.config  /mnt/gentoo/boot/config
-cp /data/arm7a_hardfp.zImage  /mnt/gentoo/boot/zImage
+cp /data/linux-arm7a_hardfp.config  /mnt/gentoo/boot/config
+cp /data/linux-arm7a_hardfp.zImage  /mnt/gentoo/boot/zImage
 # setup welcome message
 mv /mnt/gentoo/etc/issue /mnt/gentoo/etc/issue.bak
 cat <<EOF > /mnt/gentoo/etc/issue
@@ -114,9 +114,9 @@ exit
 # On Mac
 #
 # Convert image to qcow2 format
-qemu-img convert -O qcow2 releases/arm7a_hardfp/next/arm7a_hardfp.raw releases/arm7a_hardfp/next/arm7a_hardfp.qcow2
-rm releases/arm7a_hardfp/next/arm7a_hardfp.raw
-qemu-img resize releases/arm7a_hardfp/next/arm7a_hardfp.qcow2 36G
+qemu-img convert -O qcow2 releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.raw releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2
+rm releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.raw
+qemu-img resize releases/arm7a_hardfp/next/linux-arm7a_hardfp.qcow2 36G
 ```
 
 ## Install/Configure Software
@@ -125,8 +125,8 @@ qemu-img resize releases/arm7a_hardfp/next/arm7a_hardfp.qcow2 36G
 #
 # On Mac
 #
-cp misc/qemu-launch-arm7a_hardfp.sh  releases/arm7a_hardfp/next/arm7a_hardfp.sh
-./releases/arm7a_hardfp/next/arm7a_hardfp.sh --no-snapshot
+cp misc/qemu-launch-linux-arm7a_hardfp.sh  releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.sh
+./releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.sh --cpus=4 --mem=8G --headless --no-snapshot
 
 #
 # Inside Virtual Machine (login as root/root)
@@ -168,9 +168,6 @@ priority = 50
 auto-sync = yes
 sync-type = zipfile
 sync-uri = https://osfordev.github.io/gentoo-overlay/latest.zip
-#sync-type = git
-#sync-uri = https://github.com/osfordev/gentoo-overlay.git
-#sync-git-clone-extra-opts = --single-branch --branch dev
 EOF
 emerge --sync
 # select base profile
@@ -205,8 +202,7 @@ cat <<'EOF' > /etc/drone-runner-exec/default
 #DRONE_DEBUG="true"
 #DRONE_TRACE="true"
 
-DRONE_RPC_SECRET="SET_SECRET"
-
+#DRONE_RPC_SECRET="SET_SECRET"
 DRONE_RPC_HOST="drone.infra.example.org"
 DRONE_RPC_PROTO="https"
 DRONE_RUNNER_CAPACITY="0" # Turn-on single stage mode
@@ -243,14 +239,14 @@ truncate --size 4G /swapfile && mkswap -L swap /swapfile && chmod 600 /swapfile
 #
 # On Mac
 #
-mv releases/arm7a_hardfp/next/arm7a_hardfp.qcow2 releases/arm7a_hardfp/next/arm7a_hardfp.qcow2-bak
-qemu-img convert -O qcow2 releases/arm7a_hardfp/next/arm7a_hardfp.qcow2-bak releases/arm7a_hardfp/next/arm7a_hardfp.qcow2
-ls -lh releases/arm7a_hardfp/next/
-rm releases/arm7a_hardfp/next/arm7a_hardfp.qcow2-bak
-chmod 640 releases/arm7a_hardfp/next/arm7a_hardfp.qcow2
-cp manual/MANUAL-VM-INSTALLATION-arm.md releases/arm7a_hardfp/next/arm7a_hardfp.BUILD_LOG.md
+mv releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2 releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2-bak
+qemu-img convert -O qcow2 releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2-bak releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2
+ls -lh releases/linux-arm7a_hardfp/next/
+rm releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2-bak
+chmod 640 releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2
+cp manual/MANUAL-VM-INSTALLATION-arm.md releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.BUILD_LOG.md
 NOW=$(date '+%Y%m%d')
-mv releases/arm7a_hardfp/next/ releases/arm7a_hardfp/$(date '+%Y%m%d')/
+mv releases/linux-arm7a_hardfp/next/ releases/linux-arm7a_hardfp/$(date '+%Y%m%d')/
 ```
 
 ## References

@@ -20,7 +20,7 @@ docker run --rm --interactive --tty \
   --platform linux/386 \
   --env KCONFIG_OVERWRITECONFIG=y \
   --env KCONFIG_CONFIG=/gentoo-overlay/profiles/qemuguest/builder/x86/config-6.18.52-gentoo-qemuguestbuilder \
-  --env KBUILD_OUTPUT="/cache/i686" \
+  --env KBUILD_OUTPUT="/cache/linux-i686" \
   --volume cache:/cache \
   --mount type=bind,source="$(pwd)/releases/linux-i686/next",target=/data \
   --mount type=bind,source="${HOME}/osfordev/gentoo-overlay",target=/gentoo-overlay \
@@ -28,9 +28,9 @@ docker run --rm --interactive --tty \
 
 # Inside Container
 make -j$(nproc)
-cp "${KCONFIG_CONFIG}"                /data/linux-i686.config
-cp /cache/i686/arch/x86/boot/bzImage  /data/linux-i686.bzImage
-cp /cache/i686/System.map             /data/linux-i686.System.map
+cp "${KCONFIG_CONFIG}"                      /data/linux-i686.config
+cp /cache/linux-i686/arch/x86/boot/bzImage  /data/linux-i686.bzImage
+cp /cache/linux-i686/System.map             /data/linux-i686.System.map
 exit
 ```
 
@@ -90,7 +90,7 @@ sed --in-place 's/#PermitRootLogin .*/PermitRootLogin yes/g' /mnt/gentoo/etc/ssh
 # provide hostname to DHCP server (unmask hostname)
 sed --in-place 's~#hostname~hostname~g' /mnt/gentoo/etc/dhcpcd.conf
 # copy kernel (these files are not really used, just for convenience/integrity)
-cp /data/linux-i686.config  /mnt/gentoo/boot/linux-config
+cp /data/linux-i686.config   /mnt/gentoo/boot/linux-config
 cp /data/linux-i686.bzImage  /mnt/gentoo/boot/linux-bzImage
 # setup welcome message
 mv /mnt/gentoo/etc/issue /mnt/gentoo/etc/issue.bak
@@ -127,8 +127,8 @@ qemu-img resize releases/linux-i686/next/linux-i686.qcow2 36G
 #
 # On Mac
 #
-cp misc/qemu-launch-i686.sh releases/linux-i686/next/linux-i686.sh
-./releases/linux-i686/next/i686.sh --headless --no-snapshot --mem=20G --cpus=8
+cp misc/qemu-launch-linux-i686.sh releases/linux-i686/next/linux-i686.sh
+./releases/linux-i686/next/linux-i686.sh --mem=4G --cpus=4 --headless --no-snapshot
 
 #
 # Inside Virtual Machine (login as root/root)
@@ -221,7 +221,7 @@ cat > /etc/portage/patches/dev-util/gitlab-runner-18.8.0/0001-fix-goarch.patch <
  runner-bin-host: ARCH := $(shell uname -m | sed $(ARCH_REPLACE))
 EOF
 
-MAKEOPTS="-j$(nproc)" emerge --verbose --newuse --deep --update @world
+MAKEOPTS="-j$(nproc)" emerge --ask -verbose --newuse --deep --update @world
 
 # install Drone Exec Runner
 curl -L https://github.com/theanurin/drone-runner-exec/releases/download/v1.0.0-single-stage-mode-02/drone_runner_exec_linux_386.tar.gz | tar -xzC /opt
@@ -230,7 +230,7 @@ cat <<'EOF' > /etc/drone-runner-exec/default
 #DRONE_DEBUG="true"
 #DRONE_TRACE="true"
 
-DRONE_RPC_SECRET="SET_SECRET"
+#DRONE_RPC_SECRET="SET_SECRET"
 DRONE_RPC_HOST="drone.infra.example.org"
 DRONE_RPC_PROTO="https"
 DRONE_RUNNER_CAPACITY="0" # Turn-on single stage mode
@@ -263,7 +263,6 @@ swapoff -a
 dd if=/dev/zero of=/swapfile bs=32M status=progress # to cleanup all disk and future compact on host
 truncate --size 4G /swapfile && mkswap -L swap /swapfile && chmod 600 /swapfile
 /usr/bin/shutdown -hP now; history -c; exit
-
 
 #
 # On Mac
