@@ -13,7 +13,11 @@ SCRIPT_DIR=$(cd $(dirname "$0") && pwd -LP)
 
 REVISION=$(basename "${SCRIPT_DIR}")
 
-DRIVE_FILE="${SCRIPT_DIR}/windows11-amd64.qcow2"
+if [ -n "${DRIVE_FILE}" ]; then
+        DRIVE_FILE="${SCRIPT_DIR}/${DRIVE_FILE}"
+else
+        DRIVE_FILE="${SCRIPT_DIR}/windows11-amd64.qcow2"
+fi
 
 SNAPSHOT="yes"
 FORWARD_RDP_PORT=""

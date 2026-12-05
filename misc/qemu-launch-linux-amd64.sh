@@ -9,7 +9,11 @@ SCRIPT_DIR=$(cd $(dirname "$0") && pwd -LP)
 REVISION=$(basename "${SCRIPT_DIR}")
 
 KERNEL_PATH="${SCRIPT_DIR}/linux-amd64.bzImage"
-DRIVE_FILE="${SCRIPT_DIR}/linux-amd64.qcow2"
+if [ -n "${DRIVE_FILE}" ]; then
+        DRIVE_FILE="${SCRIPT_DIR}/${DRIVE_FILE}"
+else
+        DRIVE_FILE="${SCRIPT_DIR}/linux-amd64.qcow2"
+fi
 
 SNAPSHOT="yes"
 FORWARD_SSH_PORT=""
@@ -102,15 +106,19 @@ HOST_ARCH=$(uname -m)
 
 if [ "${HOST_OS}" == "Linux" -a "${HOST_ARCH}" == "x86_64" ]; then
         QEMU_ADDITIONAL_OPTS="${QEMU_ADDITIONAL_OPTS} -accel kvm"
+        QEMU_CPU="host"
 elif [ "${HOST_OS}" == "Mac" -a "${HOST_ARCH}" == "x86_64" ]; then
         QEMU_ADDITIONAL_OPTS="${QEMU_ADDITIONAL_OPTS} -accel hvf"
+        QEMU_CPU="host"
+else
+        QEMU_CPU="qemu64-v1"
 fi
 
 set -x
 
 qemu-system-x86_64 \
   -machine pc \
-  -cpu qemu64-v1 \
+  -cpu "${QEMU_CPU}" \
   -smp "${QEMU_SMP}" \
   -m "${QEMU_MEM}" \
   -kernel "${KERNEL_PATH}" \

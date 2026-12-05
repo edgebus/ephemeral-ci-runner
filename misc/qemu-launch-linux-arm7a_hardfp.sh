@@ -9,7 +9,11 @@ SCRIPT_DIR=$(cd $(dirname "$0") && pwd -LP)
 REVISION=$(basename "${SCRIPT_DIR}")
 
 KERNEL_PATH="${SCRIPT_DIR}/linux-arm7a_hardfp.zImage"
-DRIVE_FILE="${SCRIPT_DIR}/linux-arm7a_hardfp.qcow2"
+if [ -n "${DRIVE_FILE}" ]; then
+        DRIVE_FILE="${SCRIPT_DIR}/${DRIVE_FILE}"
+else
+        DRIVE_FILE="${SCRIPT_DIR}/linux-arm7a_hardfp.qcow2"
+fi
 
 SNAPSHOT="yes"
 FORWARD_SSH_PORT=""

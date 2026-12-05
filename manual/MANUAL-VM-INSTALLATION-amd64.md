@@ -30,7 +30,7 @@ docker run --rm --interactive --tty \
 make -j$(nproc)
 cp "${KCONFIG_CONFIG}"                    /data/amd64.config
 cp /cache/amd64/arch/x86_64/boot/bzImage  /data/amd64.bzImage
-cp /cache/arm32v7/System.map              /data/amd64.System.map
+cp /cache/amd64/System.map                /data/amd64.System.map
 exit
 ```
 
