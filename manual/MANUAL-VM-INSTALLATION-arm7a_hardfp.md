@@ -241,6 +241,8 @@ truncate --size 4G /swapfile && mkswap -L swap /swapfile && chmod 600 /swapfile
 #
 mv releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2 releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2-bak
 qemu-img convert -O qcow2 releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2-bak releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2
+chattr +i releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2
+(cd releases/linux-arm7a_hardfp/next && sha1sum linux-arm7a_hardfp.qcow2 | tee linux-arm7a_hardfp.qcow2.SHA1)
 ls -lh releases/linux-arm7a_hardfp/next/
 rm releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2-bak
 chmod 640 releases/linux-arm7a_hardfp/next/linux-arm7a_hardfp.qcow2

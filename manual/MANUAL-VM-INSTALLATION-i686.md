@@ -90,8 +90,8 @@ sed --in-place 's/#PermitRootLogin .*/PermitRootLogin yes/g' /mnt/gentoo/etc/ssh
 # provide hostname to DHCP server (unmask hostname)
 sed --in-place 's~#hostname~hostname~g' /mnt/gentoo/etc/dhcpcd.conf
 # copy kernel (these files are not really used, just for convenience/integrity)
-cp /data/linux-i686.config   /mnt/gentoo/boot/linux-config
-cp /data/linux-i686.bzImage  /mnt/gentoo/boot/linux-bzImage
+cp /data/linux-i686.config   /mnt/gentoo/boot/config
+cp /data/linux-i686.bzImage  /mnt/gentoo/boot/bzImage
 # setup welcome message
 mv /mnt/gentoo/etc/issue /mnt/gentoo/etc/issue.bak
 cat <<EOF > /mnt/gentoo/etc/issue
@@ -171,10 +171,6 @@ sync-type = zipfile
 sync-uri = https://osfordev.github.io/gentoo-overlay/latest.zip
 EOF
 emerge --sync
-# select base profile
-eselect profile set osfordev:qemuguest/x86
-# install base software
-MAKEOPTS="-j$(nproc)" emerge --ask --verbose --newuse --deep --update @world
 # Configure kernel configuration linkage
 cat <<EOF | tee /etc/env.d/99kernel
 # https://www.kernel.org/doc/html/v6.18/kbuild/kconfig.html#environment-variables
@@ -191,7 +187,11 @@ cat <<'EOF' | tee /etc/profile.d/99kernel.sh
 export KCONFIG_CONFIG="/etc/portage/make.profile/config-$(uname --kernel-release)"
 EOF
 env-update && source /etc/profile
-# select target profile
+# select base profile and install base software
+eselect profile set osfordev:qemuguest/x86
+MAKEOPTS="-j$(nproc)" emerge --ask --verbose --newuse --deep --update @world
+rc-update add qemu-guest-agent
+# select target profile and install target software
 eselect profile set osfordev:qemuguest/builder/x86
 # install target software
 echo "app-containers/docker ~x86" >> /etc/portage/package.accept_keywords
@@ -220,9 +220,11 @@ cat > /etc/portage/patches/dev-util/gitlab-runner-18.8.0/0001-fix-goarch.patch <
  runner-bin-host: OS := $(shell uname -s | tr '[:upper:]' '[:lower:]')
  runner-bin-host: ARCH := $(shell uname -m | sed $(ARCH_REPLACE))
 EOF
-
-MAKEOPTS="-j$(nproc)" emerge --ask -verbose --newuse --deep --update @world
-
+MAKEOPTS="-j$(nproc)" emerge --ask --verbose --newuse --deep --update @world
+# auto-launch cron daemon
+rc-update add cronie default
+# reboot every day (to bypass Drone hangs bug)
+echo "0 2 * * * /sbin/reboot" | crontab -
 # install Drone Exec Runner
 curl -L https://github.com/theanurin/drone-runner-exec/releases/download/v1.0.0-single-stage-mode-02/drone_runner_exec_linux_386.tar.gz | tar -xzC /opt
 mkdir /etc/drone-runner-exec
@@ -249,8 +251,9 @@ cat <<'EOF' > /etc/local.d/drone-runner-exec.start-
 (/opt/drone-runner-exec daemon /etc/drone-runner-exec/default 1>>/var/log/drone-runner-exec.log 2>>/var/log/drone-runner-exec.err ; sleep 60; /usr/bin/poweroff -f) &>/dev/null &
 EOF
 chmod +x /etc/local.d/drone-runner-exec.start-
-
-
+# Disable IPv6 for Docker
+sed --in-place '/^DOCKER_OPTS=""$/d' /etc/conf.d/docker
+echo 'DOCKER_OPTS="--ipv6=false --ip6tables=false"' >> /etc/conf.d/docker
 # cleanup inside VM
 emerge --depclean
 rm -rf /tmp/*
@@ -269,6 +272,8 @@ truncate --size 4G /swapfile && mkswap -L swap /swapfile && chmod 600 /swapfile
 #
 mv releases/linux-i686/next/linux-i686.qcow2 releases/linux-i686/next/linux-i686.qcow2-bak
 qemu-img convert --target-format=qcow2 releases/linux-i686/next/linux-i686.qcow2-bak releases/linux-i686/next/linux-i686.qcow2
+chattr +i releases/linux-i686/next/linux-i686.qcow2
+(cd releases/linux-i686/next && sha1sum linux-i686.qcow2 | tee linux-i686.qcow2.SHA1)
 ls -lh releases/linux-i686/next/
 rm releases/linux-i686/next/linux-i686.qcow2-bak
 chmod 640 releases/linux-i686/next/linux-i686.qcow2

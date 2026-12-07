@@ -171,10 +171,6 @@ sync-type = zipfile
 sync-uri = https://osfordev.github.io/gentoo-overlay/latest.zip
 EOF
 emerge --sync
-# select base profile
-eselect profile set osfordev:qemuguest/amd64
-# install base software
-MAKEOPTS="-j$(nproc)" emerge --ask --verbose --newuse --deep --update @world
 # Configure kernel configuration linkage
 cat <<EOF | tee /etc/env.d/99kernel
 # https://www.kernel.org/doc/html/v6.18/kbuild/kconfig.html#environment-variables
@@ -191,11 +187,17 @@ cat <<'EOF' | tee /etc/profile.d/99kernel.sh
 export KCONFIG_CONFIG="/etc/portage/make.profile/config-$(uname --kernel-release)"
 EOF
 env-update && source /etc/profile
-# select target profile
-eselect profile set osfordev:qemuguest/builder/amd64
-# install target software
+# select base profile and install base software
+eselect profile set osfordev:qemuguest/amd64
 MAKEOPTS="-j$(nproc)" emerge --ask --verbose --newuse --deep --update @world
-
+rc-update add qemu-guest-agent
+# select target profile and install target software
+eselect profile set osfordev:qemuguest/builder/amd64
+MAKEOPTS="-j$(nproc)" emerge --ask --verbose --newuse --deep --update @world
+# auto-launch cron daemon
+rc-update add cronie default
+# reboot every day (to bypass Drone hangs bug)
+echo "0 2 * * * /sbin/reboot" | crontab -
 # install Drone Exec Runner
 curl -L https://github.com/theanurin/drone-runner-exec/releases/download/v1.0.0-single-stage-mode-02/drone_runner_exec_linux_amd64.tar.gz | tar -xzC /opt
 mkdir /etc/drone-runner-exec
@@ -222,8 +224,9 @@ cat <<'EOF' > /etc/local.d/drone-runner-exec.start-
 (/opt/drone-runner-exec daemon /etc/drone-runner-exec/default 1>>/var/log/drone-runner-exec.log 2>>/var/log/drone-runner-exec.err ; sleep 60; /usr/bin/poweroff -f) &>/dev/null &
 EOF
 chmod +x /etc/local.d/drone-runner-exec.start-
-
-
+# Disable IPv6 for Docker
+sed --in-place '/^DOCKER_OPTS=""$/d' /etc/conf.d/docker
+echo 'DOCKER_OPTS="--ipv6=false --ip6tables=false"' >> /etc/conf.d/docker
 # cleanup inside VM
 emerge --depclean
 rm -rf /tmp/*
@@ -242,12 +245,15 @@ truncate --size 4G /swapfile && mkswap -L swap /swapfile && chmod 600 /swapfile
 #
 mv releases/linux-amd64/next/linux-amd64.qcow2 releases/linux-amd64/next/linux-amd64.qcow2-bak
 qemu-img convert --target-format=qcow2 releases/linux-amd64/next/linux-amd64.qcow2-bak releases/linux-amd64/next/linux-amd64.qcow2
+chattr +i releases/linux-amd64/next/linux-amd64.qcow2
+(cd releases/linux-amd64/next && sha1sum linux-amd64.qcow2 | tee linux-amd64.qcow2.SHA1)
 ls -lh releases/linux-amd64/next/
 rm releases/linux-amd64/next/linux-amd64.qcow2-bak
 chmod 640 releases/linux-amd64/next/linux-amd64.qcow2
 cp manual/MANUAL-VM-INSTALLATION-arm.md releases/linux-amd64/next/amd64.BUILD_LOG.md
 NOW=$(date '+%Y%m%d')
 mv releases/linux-amd64/next/ releases/linux-amd64/$(date '+%Y%m%d')/
+
 ```
 
 ## References
